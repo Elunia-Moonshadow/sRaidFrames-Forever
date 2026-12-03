@@ -2604,13 +2604,19 @@ function sRaidFrames:UpdateSingleUnitHealth(f, hp, hpmax, hpp, unit)
 	self:UpdateUnitAbsorbBar(f, unit, hpmax)
 end
 
+local function IsHunterUnit(unit)
+	if not unit then return false end
+	local okC, _, cls = pcall(UnitClass, unit)
+	return (okC and not IsSecret(cls) and cls == "HUNTER") and true or false
+end
+
 function sRaidFrames:IsUnitReallyDead(unit)
 	local okD, dead = pcall(UnitIsDead, unit)
 	if not okD or IsSecret(dead) then dead = false end
 	local okG, ghost = pcall(UnitIsGhost, unit)
 	if not okG or IsSecret(ghost) then ghost = false end
 	local feigning = false
-	if _G.UnitIsFeignDeath then
+	if _G.UnitIsFeignDeath and IsHunterUnit(unit) then
 		local okF, feign = pcall(_G.UnitIsFeignDeath, unit)
 		if okF and not IsSecret(feign) and feign then
 			feigning = true
@@ -2621,8 +2627,20 @@ function sRaidFrames:IsUnitReallyDead(unit)
 end
 
 function sRaidFrames:SyncFeignDeathStatus(munit, unit, feigning)
+	if not IsHunterUnit(munit) then
+		if self.statusstate and self.statusstate[munit] and self.statusstate[munit]["Buff_5384"] then
+			self:UnsetStatus(munit, "Buff_5384")
+		end
+		return
+	end
 	if feigning == nil then
-		feigning = select(3, self:IsUnitReallyDead(unit or self:GetVehicleUnit(munit)))
+		feigning = false
+		if _G.UnitIsFeignDeath then
+			local okF, feign = pcall(_G.UnitIsFeignDeath, unit or self:GetVehicleUnit(munit))
+			if okF and not IsSecret(feign) and feign then
+				feigning = true
+			end
+		end
 	end
 	local map = self.opt.StatusMaps["Buff_5384"]
 	local playerAllowed = true
@@ -3360,7 +3378,7 @@ function sRaidFrames:UpdateAuras(munit)
 
 		local statusId = (spellId and self.statusSpellByID[spellId]) or self.statusSpellTable[name]
 		if statusId then
-			foundStatusBuffs[statusId] = (source == "player")
+			foundStatusBuffs[statusId] = foundStatusBuffs[statusId] or (source == "player")
 		end
 
 		if not DebuffFilter[name] then
@@ -3443,11 +3461,21 @@ function sRaidFrames:UpdateAuras(munit)
 			if not name then break end
 
 			local isMine = (caster == "player")
-			local lowerName = strlower(name)
+			local lowerCache = self._lowerAuraNameCache
+			if not lowerCache then
+				lowerCache = {}
+				self._lowerAuraNameCache = lowerCache
+			end
+			local cacheKey = spellId or name
+			local lowerName = lowerCache[cacheKey]
+			if not lowerName then
+				lowerName = strlower(name)
+				lowerCache[cacheKey] = lowerName
+			end
 
 			local statusId = (spellId and self.statusSpellByID[spellId]) or self.statusSpellTable[name]
 			if statusId then
-				foundStatusBuffs[statusId] = isMine
+				foundStatusBuffs[statusId] = foundStatusBuffs[statusId] or isMine
 			end
 
 			local playerClass = self.PlayerClass or select(2, UnitClass("player"))
@@ -4866,13 +4894,13 @@ function sRaidFrames:SetGroupFilters()
 				f.header:SetAttribute("groupFilter", nil)
 				f.header:SetAttribute("nameList", nil)
 				if pSort == "tank_dps_healer" then
-					f.header:SetAttribute("groupBy", "ASSIGNEDROLE")
 					f.header:SetAttribute("groupingOrder", "TANK,DAMAGER,HEALER,NONE")
+					f.header:SetAttribute("groupBy", "ASSIGNEDROLE")
 					f.header:SetAttribute("sortMethod", "INDEX")
 					f.header:SetAttribute("sortDir", "ASC")
 				elseif pSort == "tank_healer_dps" then
-					f.header:SetAttribute("groupBy", "ASSIGNEDROLE")
 					f.header:SetAttribute("groupingOrder", "TANK,HEALER,DAMAGER,NONE")
+					f.header:SetAttribute("groupBy", "ASSIGNEDROLE")
 					f.header:SetAttribute("sortMethod", "INDEX")
 					f.header:SetAttribute("sortDir", "ASC")
 				elseif pSort == "name" then
@@ -4903,18 +4931,23 @@ function sRaidFrames:SetGroupFilters()
 			f.header:SetAttribute("nameList", nil)
 			f.header:SetAttribute("groupBy", nil)
 			f.header:SetAttribute("groupingOrder", nil)
+			if frame.attributes["groupingOrder"] then
+				f.header:SetAttribute("groupingOrder", frame.attributes["groupingOrder"])
+			end
 			for attribute, value in pairs(frame.attributes) do
-				f.header:SetAttribute(attribute, value or nil)
+				if attribute ~= "groupingOrder" then
+					f.header:SetAttribute(attribute, value or nil)
+				end
 			end
 			if self.opt.GroupSetup == L["By group"] and not frame.customSort and not frame.attributes["groupBy"] then
 				if pSort == "tank_dps_healer" then
-					f.header:SetAttribute("groupBy", "ASSIGNEDROLE")
 					f.header:SetAttribute("groupingOrder", "TANK,DAMAGER,HEALER,NONE")
+					f.header:SetAttribute("groupBy", "ASSIGNEDROLE")
 					f.header:SetAttribute("sortMethod", "INDEX")
 					f.header:SetAttribute("sortDir", "ASC")
 				elseif pSort == "tank_healer_dps" then
-					f.header:SetAttribute("groupBy", "ASSIGNEDROLE")
 					f.header:SetAttribute("groupingOrder", "TANK,HEALER,DAMAGER,NONE")
+					f.header:SetAttribute("groupBy", "ASSIGNEDROLE")
 					f.header:SetAttribute("sortMethod", "INDEX")
 					f.header:SetAttribute("sortDir", "ASC")
 				elseif pSort == "name" then
@@ -5015,20 +5048,41 @@ function sRaidFrames:GroupFrameGetNumChildren(frame)
 	return (i - 1)
 end
 
+function sRaidFrames:UpdateAllTitleVisibilities()
+	for _, gf in pairs(self.groupframes) do
+		if gf.header then
+			self:UpdateTitleVisibility(gf.header)
+		end
+	end
+	if self.petGroup and self.petGroup.header then
+		self:UpdateTitleVisibility(self.petGroup.header)
+	end
+end
+
 function sRaidFrames:UpdateTitleVisibility(frame)
 	if not frame then return end
+	local parent = frame:GetParent()
+	local anchor = parent and parent.anchor
+	if not anchor then return end
+
+	local shouldShow
 	if self.petGroup and frame == self.petGroup.header then
-		if self:GetCurrentPetMode() == "group" and self.opt.ShowGroupTitles and (self:GroupFrameGetNumChildren(frame) > 0 or not self.opt.Locked) then
-			frame:GetParent().anchor:Show()
-		else
-			frame:GetParent().anchor:Hide()
-		end
+		shouldShow = (self:GetCurrentPetMode() == "group" and self.opt.ShowGroupTitles and (self:GroupFrameGetNumChildren(frame) > 0 or not self.opt.Locked)) and true or false
+	else
+		shouldShow = (self.opt.ShowGroupTitles and self:GroupFrameGetNumChildren(frame) > 0) and true or false
+	end
+
+	if privateFuncs.IsInCombat() then
+		anchor:SetAlpha(shouldShow and 1 or 0)
+		self:ScheduleLeaveCombatAction("UpdateAllTitleVisibilities")
 		return
 	end
-	if self.opt.ShowGroupTitles and self:GroupFrameGetNumChildren(frame) > 0 then
-		frame:GetParent().anchor:Show()
+
+	anchor:SetAlpha(1)
+	if shouldShow then
+		anchor:Show()
 	else
-		frame:GetParent().anchor:Hide()
+		anchor:Hide()
 	end
 end
 

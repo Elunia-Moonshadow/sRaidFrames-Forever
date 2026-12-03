@@ -1,5 +1,10 @@
 # sRaidFrames (WoW: Forever Edition) Changelog
 
+## V1.1.4 (2026-12-03)
+- **Combat & Group Stability Polish**: Refined `SetGroupFilters` attribute ordering (`groupingOrder` before `groupBy`) and combat-safe group title visibility handling (`SetAlpha` fallback in combat with deferred refresh on combat exit).
+- **Performance & Aura Caching**: Restricted in-combat Feign Death checks to Hunter units only, cached lowercase aura names by spell ID, and prevented multi-caster status buff overwrites.
+- **Group Setup & Options Safety**: Added duplicate/empty-name guards and synchronized `Positions`/`Growth` migration/cleanup across group setup management (`Register`/`Rename`/`Delete`), sorted group setup menus, and added nil-safety guards in `/srf` options.
+
 ## V1.1.3 (2026-11-27)
 - **Out-of-Combat Test Mode (`/srf`)**: Added standalone solo preview modes for 5-player Party (with 2D portraits) and 10 / 20 / 40-player Raid layouts including attached and separate pet frames; supports real-time position dragging when unlocked, rich unit state previews (offline/dead/low HP/debuff highlight/mana/heal prediction/absorb), and automatic exit on entering combat or joining a real group.
 - **Top 3px Absorb Shield Bar**: Added a compact 3px golden-cyan absorb shield status bar (`ShowAbsorbBar`, enabled by default) across player and standalone pet unit frames driven by `UnitGetDetailedHealPrediction` / `UnitGetTotalAbsorbs`.

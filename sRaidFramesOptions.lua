@@ -483,7 +483,7 @@ sRaidFrames.options = {
 								sRaidFrames.opt.Texture = value
 								sRaidFrames:SetAllStatusBarTexture(Media:Fetch("statusbar", sRaidFrames.opt.Texture))
 							end,
-							values = AceGUIWidgetLSMlists.statusbar,
+							values = AceGUIWidgetLSMlists and AceGUIWidgetLSMlists.statusbar or {},
 							order = 1,
 							dialogControl = 'LSM30_Statusbar',
 						},
@@ -507,7 +507,7 @@ sRaidFrames.options = {
 								end
 								sRaidFrames:UpdateAllUnits()
 							end,
-							values = AceGUIWidgetLSMlists.border,
+							values = AceGUIWidgetLSMlists and AceGUIWidgetLSMlists.border or {},
 							order = 2,
 							dialogControl = 'LSM30_Border',
 						},
@@ -1790,14 +1790,20 @@ sRaidFrames.options = {
 							desc = L["Select the classes that this status is available for"],
 							type = "multiselect",
 							get = function(info, key)
-								if sRaidFrames.opt.classspelltable[sRaidFrames.currbuff][key] then return true else return false end
+								local entry = sRaidFrames.currbuff and sRaidFrames.opt.classspelltable and sRaidFrames.opt.classspelltable[sRaidFrames.currbuff]
+								return (entry and entry[key]) and true or false
 							end,
 							set = function(info, key, value)
-								sRaidFrames.opt.classspelltable[sRaidFrames.currbuff][key] = value
+								local entry = sRaidFrames.currbuff and sRaidFrames.opt.classspelltable and sRaidFrames.opt.classspelltable[sRaidFrames.currbuff]
+								if not entry then return end
+								entry[key] = value
 								sRaidFrames:UpdateAllUnits()
 							end,
 							values = LOCALIZED_CLASS_NAMES_MALE,
-							disabled = function() return not sRaidFrames.currbuff and true or sRaidFrames.opt.classspelltable[sRaidFrames.currbuff]["IsFiltered"] and false or true end,
+							disabled = function()
+								local entry = sRaidFrames.currbuff and sRaidFrames.opt.classspelltable and sRaidFrames.opt.classspelltable[sRaidFrames.currbuff]
+								return not (entry and entry["IsFiltered"])
+							end,
 							hidden = function() return sRaidFrames.currbuff and false or true end,
 							order = 2,
 						},
@@ -1806,10 +1812,13 @@ sRaidFrames.options = {
 							desc = L["Enable this buff for all classes"],
 							type = "toggle",
 							get = function()
-								if sRaidFrames.opt.classspelltable[sRaidFrames.currbuff]["IsFiltered"] then return false else return true end
+								local entry = sRaidFrames.currbuff and sRaidFrames.opt.classspelltable and sRaidFrames.opt.classspelltable[sRaidFrames.currbuff]
+								return not (entry and entry["IsFiltered"])
 							end,
 							set = function(info, value)
-								sRaidFrames.opt.classspelltable[sRaidFrames.currbuff]["IsFiltered"] = not value
+								local entry = sRaidFrames.currbuff and sRaidFrames.opt.classspelltable and sRaidFrames.opt.classspelltable[sRaidFrames.currbuff]
+								if not entry then return end
+								entry["IsFiltered"] = not value
 								sRaidFrames:UpdateAllUnits()
 							end,
 							hidden = function() if sRaidFrames.currbuff then return false else return true end end,

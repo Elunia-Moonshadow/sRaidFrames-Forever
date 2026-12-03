@@ -1,4 +1,4 @@
-# sRaidFrames (WoW: Forever Edition) — V1.1.3
+# sRaidFrames (WoW: Forever Edition) — V1.1.4
 
 **sRaidFrames (WoW: Forever Edition)** is a lightweight, modernized, combat-safe continuation of the classic *CT_RaidAssist*-style party and raid frames for **all classes and roles (Tanks, Healers, and DPS)**, engineered specifically for **World of Warcraft: Forever (`1.60.x` / Interface `16001`)** with cross-client Classic compatibility.
 

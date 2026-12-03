@@ -15,7 +15,13 @@ local IsInCombat = privateFuncs.IsInCombat
 
 local table_removeByValue
 
-function sRaidFrames:RegisterGroupSetup(name)
+function sRaidFrames:RegisterGroupSetup(name, force)
+	if type(name) ~= "string" then return end
+	name = name:match("^%s*(.-)%s*$")
+	if not name or name == "" then return end
+	if self.opt.GroupSetups[name] and not force then
+		return
+	end
 	self.opt.GroupSetups[name] = {}
 	self:chatUpdateFilterMenu()
 end
@@ -25,7 +31,13 @@ function sRaidFrames:GetGroupSetup(name)
 end
 
 function sRaidFrames:RenameGroupSetup(old, new)
-	if not new or new == "" or new == old then
+	if type(new) == "string" then
+		new = new:match("^%s*(.-)%s*$")
+	end
+	if not old or not self.opt.GroupSetups[old] then
+		return nil
+	end
+	if not new or new == "" or new == old or self.opt.GroupSetups[new] then
 		return self.opt.GroupSetups[old]
 	end
 	self.opt.GroupSetups[new] = self.opt.GroupSetups[old]
@@ -34,8 +46,14 @@ function sRaidFrames:RenameGroupSetup(old, new)
 		self.opt.GroupSetup = new
 	end
 	
-	self.opt.Positions[new] = self.opt.Positions[old]
-	self.opt.Positions[old] = nil
+	if self.opt.Positions then
+		self.opt.Positions[new] = self.opt.Positions[old]
+		self.opt.Positions[old] = nil
+	end
+	if self.opt.Growth then
+		self.opt.Growth[new] = self.opt.Growth[old]
+		self.opt.Growth[old] = nil
+	end
 
 	self:chatUpdateFilterMenu()
 	return self.opt.GroupSetups[new]
@@ -44,7 +62,7 @@ end
 function sRaidFrames:DefaultGroupSetups()
 	local byGroup = self:GetGroupSetup(L["By group"])
 	if not byGroup or (#byGroup == 1 and byGroup[1].attributes and byGroup[1].attributes.groupFilter == "1") then
-		self:RegisterGroupSetup(L["By group"])
+		self:RegisterGroupSetup(L["By group"], true)
 		self:CreateGroupFilter(L["By group"], 1, L["Group 1"], {["groupFilter"] = "1"}, true)
 		self:CreateGroupFilter(L["By group"], 2, L["Group 2"], {["groupFilter"] = "2"}, true)
 		self:CreateGroupFilter(L["By group"], 3, L["Group 3"], {["groupFilter"] = "3"}, true)
@@ -57,7 +75,7 @@ function sRaidFrames:DefaultGroupSetups()
 
 	local byClass = self:GetGroupSetup(L["By class"])
 	if not byClass or (#byClass == 1 and byClass[1].attributes and byClass[1].attributes.groupFilter == "WARRIOR") then
-		self:RegisterGroupSetup(L["By class"])
+		self:RegisterGroupSetup(L["By class"], true)
 		self:CreateGroupFilter(L["By class"], 1, L["Warriors"], {["groupFilter"] = "WARRIOR"}, true)
 		self:CreateGroupFilter(L["By class"], 2, L["Mages"], {["groupFilter"] = "MAGE"}, true)
 		self:CreateGroupFilter(L["By class"], 3, L["Paladins"], {["groupFilter"] = "PALADIN"}, true)
@@ -87,6 +105,12 @@ end
 
 function sRaidFrames:DeleteGroupSetup(name)
 	self.opt.GroupSetups[name] = nil
+	if self.opt.Positions then
+		self.opt.Positions[name] = nil
+	end
+	if self.opt.Growth then
+		self.opt.Growth[name] = nil
+	end
 	self:chatUpdateFilterMenu()
 end
 
@@ -126,7 +150,14 @@ function sRaidFrames:UpdateGroupFilter(name, id, data, noRebuild)
 end
 
 function sRaidFrames:DeleteGroupFilter(name, id)
+	if not self.opt.GroupSetups[name] then return end
 	tremove(self.opt.GroupSetups[name], id)
+	if self.opt.Growth and self.opt.Growth[name] then
+		tremove(self.opt.Growth[name], id)
+	end
+	if self.opt.Positions and self.opt.Positions[name] then
+		tremove(self.opt.Positions[name], id)
+	end
 	self:chatUpdateFilterMenu()
 	self:CreateFrames()
 end
@@ -168,8 +199,14 @@ function sRaidFrames:chatUpdateFilterMenu()
 		},
 	}
 
+	local sortedNames = {}
+	for name in pairs(self:GetAllGroupFilters()) do
+		table.insert(sortedNames, name)
+	end
+	table.sort(sortedNames)
+
 	local i = 0
-	for name, _ in pairs(self:GetAllGroupFilters()) do
+	for _, name in ipairs(sortedNames) do
 		i = i + 1
 		if not sRaidFrames.opt.Growth[name] then sRaidFrames.opt.Growth[name] = {}; end
 		self.options.args.sets.args["set".. i] = {
